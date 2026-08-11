@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>웹 테트리스 게임 - 최종 완전체 Edition</title>
+  <style>
+    /* 1. 전체 배경 및 글로벌 리셋 */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #121212;
+      color: #ffffff;
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    /* 2. 게임 메인 컨테이너 */
+    .game-container {
+      display: flex;
+      gap: 24px;
+      background-color: #1e1e1e;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+      border: 1px solid #333333;
+      position: relative;
+    }
+
+    /* 3. 메인 테트리스 보드 */
+    #board {
+      border: 2px solid #444444;
+      background-color: #0a0a0a;
+      border-radius: 4px;
+      box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.8);
+      display: block;
+    }
+
+    /* 4. 우측 사이드 패널 및 정보 카드 */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 170px;
+      justify-content: flex-start;
+    }
+
+    .info-box {
+      background-color: #252525;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #3a3a3a;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+    }
+
+    .info-box h3 {
+      font-size: 13px;
+      letter-spacing: 1.5px;
+      color: #9e9e9e;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .info-box p {
+      font-size: 24px;
+      font-weight: 700;
+      color: #4caf50;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #next-board {
+      border: 1px solid #3a3a3a;
+      background-color: #0a0a0a;
+      border-radius: 4px;
+      margin-top: 4px;
+      display: block;
+    }
+
+    /* 5. BGM 및 오디오 업로드 컨트롤러 */
+    .audio-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .bgm-btn {
+      background-color: #388e3c;
+      color: white;
+      border: none;
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s;
+      width: 100%;
+    }
+    .bgm-btn.muted {
+      background-color: #d32f2f;
+    }
+
+    .file-upload-label {
+      background-color: #3f51b5;
+      color: white;
+      text-align: center;
+      padding: 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+      display: block;
+      transition: background 0.2s;
+    }
+    .file-upload-label:hover {
+      background-color: #303f9f;
+    }
+    #custom-bgm-input {
+      display: none;
+    }
+
+    .controls-hint {
+      margin-top: auto;
+      font-size: 11px;
+      color: #777777;
+      text-align: left;
+      line-height: 1.5;
+    }
+
+    .controls-hint span {
+      color: #cccccc;
+      font-weight: 600;
+    }
+
+    /* 6. 러시아 춤추는 아저씨 (스테이지 클리어 축하 모달) */
+    #dancer-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+      z-index: 100;
+    }
+
+    #dancer-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .clear-text {
+      font-size: 28px;
+      font-weight: bold;
+      color: #ffd700;
+      text-shadow: 0 0 10px #ff0000, 0 0 20px #ffaa00;
+      margin-bottom: 30px;
+      animation: pulse 0.5s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.1); }
+    }
+
+    .russian-dancer {
+      position: relative;
+      width: 120px;
+      height: 160px;
+      animation: kazotsky-bounce 0.4s infinite alternate ease-in-out;
+    }
+
+    @keyframes kazotsky-bounce {
+      0% { transform: translateY(20px); }
+      100% { transform: translateY(0px); }
+    }
+
+    .ushanka {
+      position: absolute;
+      top: 0;
+      left: 30px;
+      width: 60px;
+      height: 25px;
+      background: #444;
+      border-radius: 8px 8px 0 0;
+      border: 3px solid #222;
+      z-index: 3;
+    }
+    .ushanka::before, .ushanka::after {
+      content: '';
+      position: absolute;
+      width: 14px;
+      height: 30px;
+      background: #444;
+      top: 10px;
+    }
+    .ushanka::before { left: -8px; }
+    .ushanka::after { right: -8px; }
+
+    .face {
+      position: absolute;
+      top: 20px;
+      left: 35px;
+      width: 50px;
+      height: 40px;
+      background: #f1c27d;
+      border-radius: 50%;
+      z-index: 2;
+    }
+    .mustache {
+      position: absolute;
+      top: 22px;
+      left: 10px;
+      width: 30px;
+      height: 10px;
+      background: #5a3818;
+      border-radius: 10px;
+    }
+
+    .body {
+      position: absolute;
+      top: 55px;
+      left: 25px;
+      width: 70px;
+      height: 60px;
+      background: #d32f2f;
+      border-radius: 10px 10px 4px 4px;
+      border: 3px solid #b71c1c;
+      z-index: 2;
+    }
+    .belt {
+      position: absolute;
+      top: 35px;
+      left: 0;
+      width: 100%;
+      height: 10px;
+      background: #fbc02d;
+    }
+
+    .arms {
+      position: absolute;
+      top: 15px;
+      left: -10px;
+      width: 84px;
+      height: 18px;
+      background: #b71c1c;
+      border: 3px solid #d32f2f;
+      border-radius: 10px;
+      z-index: 3;
+    }
+
+    .leg {
+      position: absolute;
+      top: 100px;
+      width: 22px;
+      height: 45px;
+      background: #111;
+      border-radius: 4px;
+      transform-origin: top center;
+    }
+    .leg.left {
+      left: 35px;
+      animation: kick-left 0.4s infinite alternate ease-in-out;
+    }
+    .leg.right {
+      right: 35px;
+      animation: kick-right 0.4s infinite alternate ease-in-out;
+    }
+
+    @keyframes kick-left {
+      0% { transform: rotate(-75deg) translateY(-10px); }
+      100% { transform: rotate(15deg) translateY(0); }
+    }
+    @keyframes kick-right {
+      0% { transform: rotate(15deg) translateY(0); }
+      100% { transform: rotate(75deg) translateY(-10px); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="game-container">
+    <!-- 메인 테트리스 보드 -->
+    <canvas id="board" width="300" height="600"></canvas>
+
+    <!-- 우측 상태 및 프리뷰 패널 -->
+    <div class="side-panel">
+      <!-- 음악 제어 및 MP3 파일 업로드 -->
+      <div class="audio-controls">
+        <button id="bgm-toggle" class="bgm-btn muted">🎵 BGM: OFF</button>
+        <label for="custom-bgm-input" class="file-upload-label">📁 음악 파일 열기 (MP3)</label>
+        <input type="file" id="custom-bgm-input" accept="audio/*">
+      </div>
+
+      <audio id="custom-audio" src="bgm.mp3" loop></audio>
+
+      <div class="info-box">
+        <h3>Next Block</h3>
+        <canvas id="next-board" width="120" height="120"></canvas>
+      </div>
+
+      <div class="info-box">
+        <h3>Score</h3>
+        <p id="score">0</p>
+      </div>
+
+      <div class="info-box">
+        <h3>Stage</h3>
+        <p id="stage">1</p>
+      </div>
+
+      <div class="info-box">
+        <h3>Lines</h3>
+        <p id="lines">0</p>
+      </div>
+
+      <div class="controls-hint">
+        <div><span>← →</span> : 좌우 이동</div>
+        <div><span>↑</span> : 회전</div>
+        <div><span>↓</span> : 빠른 하강 (Soft Drop)</div>
+        <div><span>Space</span> : 즉시 하강 (Hard Drop)</div>
+        <div><span>M</span> : 음악 켜기 / 끄기</div>
+      </div>
+    </div>
+
+    <!-- 스테이지 클리어 러시아 댄스 모달 -->
+    <div id="dancer-overlay">
+      <div class="clear-text">STAGE <span id="overlay-stage-num">2</span> CLEAR!</div>
+      <div class="russian-dancer">
+        <div class="ushanka"></div>
+        <div class="face"><div class="mustache"></div></div>
+        <div class="body">
+          <div class="arms"></div>
+          <div class="belt"></div>
+        </div>
+        <div class="leg left"></div>
+        <div class="leg right"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /************************************************************
+     * 1. 오디오 엔진 (내장 8비트 사운드 + MP3 파일 로더)
+     ************************************************************/
+    let audioCtx = null;
+    let isMuted = true;
+    let bgmInterval = null;
+    let noteIndex = 0;
+    let usingCustomAudio = false;
+
+    const customAudioEl = document.getElementById('custom-audio');
+    const customBgmInput = document.getElementById('custom-bgm-input');
+    const bgmToggleBtn = document.getElementById('bgm-toggle');
+
+    customBgmInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const fileURL = URL.createObjectURL(file);
+        customAudioEl.src = fileURL;
+        usingCustomAudio = true;
+        stop8BitBGM();
+
+        isMuted = false;
+        customAudioEl.volume = 0.6;
+        customAudioEl.play();
+        bgmToggleBtn.textContent = '🎵 BGM: MP3 ON';
+        bgmToggleBtn.classList.remove('muted');
+      }
+    });
+
+    function playTone(freq, duration, type = 'square') {
+      if (isMuted || !audioCtx) return;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    const T_MELODY = [
+      { f: 659.25, d: 0.4 }, { f: 493.88, d: 0.2 }, { f: 523.25, d: 0.2 }, { f: 587.33, d: 0.4 },
+      { f: 523.25, d: 0.2 }, { f: 493.88, d: 0.2 }, { f: 440.00, d: 0.4 }, { f: 440.00, d: 0.2 },
+      { f: 523.25, d: 0.2 }, { f: 659.25, d: 0.4 }, { f: 587.33, d: 0.2 }, { f: 523.25, d: 0.2 },
+      { f: 493.88, d: 0.6 }, { f: 523.25, d: 0.2 }, { f: 587.33, d: 0.4 }, { f: 659.25, d: 0.4 },
+      { f: 523.25, d: 0.4 }, { f: 440.00, d: 0.4 }, { f: 440.00, d: 0.4 }, { f: 0,      d: 0.4 }
+    ];
+
+    const DANCE_MELODY = [
+      { f: 659.25, d: 0.15 }, { f: 783.99, d: 0.15 }, { f: 880.00, d: 0.15 }, { f: 987.77, d: 0.15 },
+      { f: 880.00, d: 0.15 }, { f: 783.99, d: 0.15 }, { f: 659.25, d: 0.15 }, { f: 523.25, d: 0.15 }
+    ];
+
+    function start8BitBGM(melody = T_MELODY, intervalTime = 300) {
+      stop8BitBGM();
+      if (isMuted || !audioCtx || usingCustomAudio) return;
+
+      noteIndex = 0;
+      bgmInterval = setInterval(() => {
+        const note = melody[noteIndex];
+        if (note.f > 0) {
+          playTone(note.f, note.d);
+        }
+        noteIndex = (noteIndex + 1) % melody.length;
+      }, intervalTime);
+    }
+
+    function stop8BitBGM() {
+      if (bgmInterval) {
+        clearInterval(bgmInterval);
+        bgmInterval = null;
+      }
+    }
+
+    function playDropSound() {
+      if (isMuted || !audioCtx) return;
+      playTone(150, 0.1, 'sawtooth');
+    }
+
+    function toggleBGM() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      isMuted = !isMuted;
+
+      if (isMuted) {
+        stop8BitBGM();
+        customAudioEl.pause();
+        bgmToggleBtn.textContent = '🎵 BGM: OFF';
+        bgmToggleBtn.classList.add('muted');
+      } else {
+        bgmToggleBtn.classList.remove('muted');
+        const playPromise = customAudioEl.play();
+        if (playPromise !== undefined) {
+          playPromise.then(() => {
+            usingCustomAudio = true;
+            bgmToggleBtn.textContent = '🎵 BGM: MP3 ON';
+          }).catch(() => {
+            usingCustomAudio = false;
+            start8BitBGM(T_MELODY, 280);
+            bgmToggleBtn.textContent = '🎵 BGM: 8BIT ON';
+          });
+        }
+      }
+    }
+    bgmToggleBtn.addEventListener('click', toggleBGM);
+
+    window.addEventListener('keydown', function autoStartBGM() {
+      if (isMuted) {
+        toggleBGM();
+      }
+      window.removeEventListener('keydown', autoStartBGM);
+    });
+
+    /************************************************************
+     * 2. 게임 규격 및 상수 정의
+     ************************************************************/
+    const COLS = 10;
+    const ROWS = 20;
+    const BLOCK_SIZE = 30;
+
+    const NEXT_COLS = 4;
+    const NEXT_ROWS = 4;
+    const NEXT_BLOCK_SIZE = 30;
+
+    const boardCanvas = document.getElementById('board');
+    const ctx = boardCanvas.getContext('2d');
+
+    const nextCanvas = document.getElementById('next-board');
+    const nextCtx = nextCanvas.getContext('2d');
+
+    const scoreEl = document.getElementById('score');
+    const stageEl = document.getElementById('stage');
+    const linesEl = document.getElementById('lines');
+
+    const dancerOverlay = document.getElementById('dancer-overlay');
+    const overlayStageNum = document.getElementById('overlay-stage-num');
+
+    const SHAPES = {
+      I: [[0,0,0,0], [1,1,1,1], [0,0,0,0], [0,0,0,0]],
+      O: [[1,1], [1,1]],
+      T: [[0,1,0], [1,1,1], [0,0,0]],
+      S: [[0,1,1], [1,1,0], [0,0,0]],
+      Z: [[1,1,0], [0,1,1], [0,0,0]],
+      J: [[1,0,0], [1,1,1], [0,0,0]],
+      L: [[0,0,1], [1,1,1], [0,0,0]]
+    };
+
+    const COLORS = {
+      I: '#00FFFF',
+      O: '#FFFF00',
+      T: '#800080',
+      S: '#00FF00',
+      Z: '#FF0000',
+      J: '#0000FF',
+      L: '#FFA500'
+    };
+
+    const PIECES = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+
+    /************************************************************
+     * 3. 게임 상태 변수
+     ************************************************************/
+    let board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+    let currentPiece = null;
+    let nextPiece = null;
+
+    let score = 0;
+    let stage = 1;
+    let lines = 0;
+    let isGameOver = false;
+    let isPausedForDance = false;
+
+    let dropCounter = 0;
+    let dropInterval = 1000;
+    let lastTime = 0;
+    let isSoftDropping = false;
+
+    /************************************************************
+     * 4. 블록 생성 및 유효성 검사
+     ************************************************************/
+    function createPiece(type) {
+      return {
+        type: type,
+        matrix: SHAPES[type],
+        color: COLORS[type],
+        x: Math.floor(COLS / 2) - Math.ceil(SHAPES[type][0].length / 2),
+        y: 0
+      };
+    }
+
+    function spawnPiece() {
+      if (!nextPiece) {
+        nextPiece = createPiece(PIECES[Math.floor(Math.random() * PIECES.length)]);
+      }
+      currentPiece = nextPiece;
+      nextPiece = createPiece(PIECES[Math.floor(Math.random() * PIECES.length)]);
+
+      if (!isValidMove(currentPiece.matrix, currentPiece.x, currentPiece.y)) {
+        isGameOver = true;
+        stop8BitBGM();
+        customAudioEl.pause();
+        setTimeout(() => {
+          alert(`게임 오버! 최종 점수: ${score}`);
+          resetGame();
+        }, 100);
+      }
+    }
+
+    function isValidMove(matrix, x, y) {
+      for (let r = 0; r < matrix.length; r++) {
+        for (let c = 0; c < matrix[r].length; c++) {
+          if (matrix[r][c] !== 0) {
+            let nextX = x + c;
+            let nextY = y + r;
+
+            if (nextX < 0 || nextX >= COLS || nextY >= ROWS) {
+              return false;
+            }
+            if (nextY >= 0 && board[nextY][nextX] !== 0) {
+              return false;
+            }
+          }
+        }
+      }
+      return true;
+    }
+
+    /************************************************************
+     * 5. 블록 고정 및 라인 소거/점수/스테이지 시스템
+     ************************************************************/
+    function lockPiece() {
+      currentPiece.matrix.forEach((row, r) => {
+        row.forEach((value, c) => {
+          if (value !== 0) {
+            let targetY = currentPiece.y + r;
+            if (targetY >= 0) {
+              board[targetY][currentPiece.x + c] = currentPiece.color;
+            }
+          }
+        });
+      });
+
+      clearLines();
+      spawnPiece();
+    }
+
+    function clearLines() {
+      let linesCleared = 0;
+
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (board[r].every(cell => cell !== 0)) {
+          board.splice(r, 1);
+          board.unshift(Array(COLS).fill(0));
+          linesCleared++;
+          r++;
+        }
+      }
+
+      if (linesCleared > 0) {
+        playTone(880, 0.15);
+        updateScoreAndStage(linesCleared);
+      }
+    }
+
+    function updateScoreAndStage(clearedCount) {
+      const baseScores = { 1: 100, 2: 300, 3: 500, 4: 800 };
+      const earnedScore = (baseScores[clearedCount] || 100) * stage;
+
+      score += earnedScore;
+      lines += clearedCount;
+
+      const newStage = Math.floor(lines / 10) + 1;
+      if (newStage > stage) {
+        stage = newStage;
+        dropInterval = Math.max(100, 1000 - (stage - 1) * 80);
+        showRussianDanceModal(stage);
+      }
+
+      scoreEl.textContent = score;
+      stageEl.textContent = stage;
+      linesEl.textContent = lines;
+    }
+
+    function showRussianDanceModal(currentStage) {
+      isPausedForDance = true;
+      overlayStageNum.textContent = currentStage;
+      dancerOverlay.classList.add('active');
+
+      if (!usingCustomAudio) {
+        start8BitBGM(DANCE_MELODY, 150);
+      } else {
+        customAudioEl.playbackRate = 1.35;
+      }
+
+      setTimeout(() => {
+        dancerOverlay.classList.remove('active');
+        isPausedForDance = false;
+        
+        if (!usingCustomAudio) {
+          start8BitBGM(T_MELODY, 280);
+        } else {
+          customAudioEl.playbackRate = 1.0;
+        }
+        
+        lastTime = performance.now();
+        requestAnimationFrame(update);
+      }, 3000);
+    }
+
+    /************************************************************
+     * 6. 블록 조작 로직
+     ************************************************************/
+    function moveLeft() {
+      if (isValidMove(currentPiece.matrix, currentPiece.x - 1, currentPiece.y)) {
+        currentPiece.x--;
+      }
+    }
+
+    function moveRight() {
+      if (isValidMove(currentPiece.matrix, currentPiece.x + 1, currentPiece.y)) {
+        currentPiece.x++;
+      }
+    }
+
+    function moveDown() {
+      if (isValidMove(currentPiece.matrix, currentPiece.x, currentPiece.y + 1)) {
+        currentPiece.y++;
+        return true;
+      } else {
+        lockPiece();
+        return false;
+      }
+    }
+
+    function hardDrop() {
+      while (isValidMove(currentPiece.matrix, currentPiece.x, currentPiece.y + 1)) {
+        currentPiece.y++;
+        score += 2;
+      }
+      playDropSound();
+      lockPiece();
+      scoreEl.textContent = score;
+    }
+
+    function rotate() {
+      const originalMatrix = currentPiece.matrix;
+      const N = originalMatrix.length;
+      const rotatedMatrix = Array.from({ length: N }, () => Array(N).fill(0));
+
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          rotatedMatrix[c][N - 1 - r] = originalMatrix[r][c];
+        }
+      }
+
+      let offset = 0;
+      if (!isValidMove(rotatedMatrix, currentPiece.x, currentPiece.y)) {
+        if (currentPiece.x < 0) {
+          offset = 1;
+        } else if (currentPiece.x + N > COLS) {
+          offset = -1;
+        }
+      }
+
+      if (isValidMove(rotatedMatrix, currentPiece.x + offset, currentPiece.y)) {
+        currentPiece.matrix = rotatedMatrix;
+        currentPiece.x += offset;
+      }
+    }
+
+    /************************************************************
+     * 7. 키보드 이벤트 핸들러
+     ************************************************************/
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyM') {
+        toggleBGM();
+        return;
+      }
+
+      if (isGameOver || isPausedForDance) return;
+
+      switch (e.code) {
+        case 'ArrowLeft':
+          moveLeft();
+          break;
+        case 'ArrowRight':
+          moveRight();
+          break;
+        case 'ArrowUp':
+          rotate();
+          break;
+        case 'ArrowDown':
+          isSoftDropping = true;
+          break;
+        case 'Space':
+          e.preventDefault();
+          hardDrop();
+          break;
+      }
+      render();
+    });
+
+    document.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowDown') {
+        isSoftDropping = false;
+      }
+    });
+
+    /************************************************************
+     * 8. 캔버스 그리기 (렌더링)
+     ************************************************************/
+    function drawSquare(context, x, y, size, color) {
+      context.fillStyle = color;
+      context.fillRect(x * size, y * size, size, size);
+
+      context.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      context.strokeRect(x * size, y * size, size, size);
+    }
+
+    function drawBoard() {
+      ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (board[r][c] !== 0) {
+            drawSquare(ctx, c, r, BLOCK_SIZE, board[r][c]);
+          } else {
+            ctx.strokeStyle = '#1e1e1e';
+            ctx.strokeRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+          }
+        }
+      }
+
+      if (currentPiece) {
+        currentPiece.matrix.forEach((row, r) => {
+          row.forEach((value, c) => {
+            if (value !== 0) {
+              drawSquare(ctx, currentPiece.x + c, currentPiece.y + r, BLOCK_SIZE, currentPiece.color);
+            }
+          });
+        });
+      }
+    }
+
+    function drawNextPiece() {
+      nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+
+      if (!nextPiece) return;
+
+      const matrix = nextPiece.matrix;
+      const offsetX = Math.floor((NEXT_COLS - matrix[0].length) / 2);
+      const offsetY = Math.floor((NEXT_ROWS - matrix.length) / 2);
+
+      matrix.forEach((row, r) => {
+        row.forEach((value, c) => {
+          if (value !== 0) {
+            drawSquare(nextCtx, offsetX + c, offsetY + r, NEXT_BLOCK_SIZE, nextPiece.color);
+          }
+        });
+      });
+    }
+
+    function render() {
+      drawBoard();
+      drawNextPiece();
+    }
+
+    /************************************************************
+     * 9. 게임 루프 및 초기화
+     ************************************************************/
+    function update(time = 0) {
+      if (isGameOver) return;
+
+      if (isPausedForDance) {
+        requestAnimationFrame(update);
+        return;
+      }
+
+      const deltaTime = time - lastTime;
+      lastTime = time;
+      dropCounter += deltaTime;
+
+      const currentInterval = isSoftDropping ? 50 : dropInterval;
+
+      if (dropCounter > currentInterval) {
+        moveDown();
+        dropCounter = 0;
+      }
+
+      render();
+      requestAnimationFrame(update);
+    }
+
+    function resetGame() {
+      board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+      score = 0;
+      stage = 1;
+      lines = 0;
+      dropInterval = 1000;
+      isGameOver = false;
+      isPausedForDance = false;
+
+      scoreEl.textContent = score;
+      stageEl.textContent = stage;
+      linesEl.textContent = lines;
+      dancerOverlay.classList.remove('active');
+
+      nextPiece = null;
+      spawnPiece();
+      lastTime = performance.now();
+      requestAnimationFrame(update);
+    }
+
+    resetGame();
+  </script>
+</body>
+</html>
